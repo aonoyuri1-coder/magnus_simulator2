@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>マグヌス法シミュレーター (Organ Bath Simulation)</title>
+<style>
+  :root {
+    --primary: #0f766e;
+    --primary-light: #f0fdfa;
+    --bg: #f8fafc;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #1e293b;
+    --muted: #64748b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 12px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+  }
+  header h1 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  header .sub {
+    font-size: 0.78rem;
+    opacity: 0.88;
+  }
+
+  .container {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 14px;
+  }
+  .exp-grid {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 960px) {
+    .exp-grid { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .sec-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--primary);
+    border-left: 4px solid var(--primary);
+    padding-left: 8px;
+    margin: 0 0 10px 0;
+  }
+  .ctrl-group {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px dashed var(--border);
+  }
+  .ctrl-group:last-child {
+    margin-bottom: 0;
+    padding-bottom: 0;
+    border-bottom: none;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .field { margin-bottom: 8px; }
+  .field label {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 3px;
+  }
+  .field select, .field input {
+    width: 100%;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    font-size: 0.9rem;
+    background: #fff;
+    color: var(--text);
+  }
+
+  .btn {
+    width: 100%;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-ago { background: #16a34a; color: #fff; }
+  .btn-ant { background: #d97706; color: #fff; }
+  .btn-flush { background: #0284c7; color: #fff; margin-bottom: 6px; }
+  .btn-clear-res { background: #e2e8f0; color: #334155; font-size: 0.8rem; padding: 6px; }
+  .btn-rec { background: #dc2626; color: #fff; }
+  .btn-stop { background: #475569; color: #fff; }
+  .btn-new { background: var(--primary); color: #fff; margin-bottom: 8px; }
+
+  .status-pill {
+    background: var(--primary-light);
+    border: 1px solid #99f6e4;
+    color: #115e59;
+    border-radius: 8px;
+    padding: 7px 10px;
+    font-size: 0.8rem;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+
+  .right-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .setup-bar {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 14px;
+    align-items: center;
+  }
+  @media (max-width: 760px) {
+    .setup-bar { grid-template-columns: 1fr; }
+  }
+
+  .chart-wrap {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 10px 10px 0 0;
+    overflow: hidden;
+    background: #fff;
+    touch-action: none;
+  }
+  canvas { display: block; width: 100%; }
+
+  .scroll-bar-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #e2e8f0;
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 10px 10px;
+    padding: 7px 12px;
+  }
+  .scroll-bar-box input[type="range"] {
+    flex: 1;
+    height: 22px;
+    accent-color: var(--primary);
+    cursor: pointer;
+    margin: 0;
+  }
+  .btn-latest {
+    background: #fff;
+    color: var(--primary);
+    border: 1px solid var(--primary);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn-latest.following {
+    background: var(--primary);
+    color: #fff;
+  }
+
+  .measure-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: #f1f5f9;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 8px;
+  }
+  .readout-box {
+    font-size: 0.94rem;
+    font-weight: 700;
+  }
+  .readout-val {
+    color: #15803d;
+    font-size: 1.12rem;
+  }
+  .dose-info {
+    font-size: 0.84rem;
+    color: #334155;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>マグヌス法シミュレーター（Organ Bath Simulation）</h1>
+    <div class="sub">モルモット摘出回腸（Guinea Pig Ileum）・チャート記録および収縮高測定</div>
+  </div>
+</header>
+
+<div class="container">
+  <div class="exp-grid">
+    <!-- 左パネル：薬物・装置コントロール -->
+    <div class="panel">
+      <div class="ctrl-group">
+        <h2 class="sec-title">標本・記録コントロール</h2>
+        <div style="font-size:0.82rem; margin-bottom:6px;">
+          標本: <strong>Guinea Pig Ileum</strong> (10 ml Organ Bath, 35±1℃)
+        </div>
+        <button class="btn btn-new" onclick="newExperiment()">New Experiment（標本交換・初期化）</button>
+        <div class="grid-2">
+          <button class="btn btn-rec" onclick="startRecord()">● Record（記録開始）</button>
+          <button class="btn btn-stop" onclick="stopRecord()">■ Stop（記録停止）</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <h2 class="sec-title">Agonists（作動薬）</h2>
+        <div class="field">
+          <label>薬物選択</label>
+          <select id="agoSelect">
+            <option value="Acetylcholine">Acetylcholine (ACh)</option>
+            <option value="Histamine">Histamine (HIS)</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Stock Soln. (原液濃度)</label>
+            <select id="agoStock">
+              <option value="1e-8" selected>1E-8 M</option>
+              <option value="1e-7">1E-7 M</option>
+              <option value="1e-6">1E-6 M</option>
+              <option value="1e-5">1E-5 M</option>
+              <option value="1e-4">1E-4 M</option>
+              <option value="1e-3">1E-3 M</option>
+              <option value="1e-2">1E-2 M</option>
+              <option value="1e-1">1E-1 M</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Volume (滴下量)</label>
+            <select id="agoVol">
+              <option value="0.05" selected>0.05 ml (1/200希釈)</option>
+              <option value="0.10">0.10 ml (1/100希釈)</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-ago" onclick="addAgonist()">Add to Organ Bath（内筒へ滴下）</button>
+      </div>
+
+      <div class="ctrl-group">
+        <h2 class="sec-title">Antagonists（競合的拮抗薬）</h2>
+        <div class="field">
+          <label>薬物選択</label>
+          <select id="antSelect">
+            <option value="Atropine">Atropine (ATR)</option>
+            <option value="Mepyramine">Mepyramine (MEP)</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Stock Soln. (原液濃度)</label>
+            <select id="antStock">
+              <option value="1e-6">1E-6 M</option>
+              <option value="1e-5" selected>1E-5 M</option>
+              <option value="1e-4">1E-4 M</option>
+              <option value="1e-3">1E-3 M</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Volume (滴下量)</label>
+            <input type="number" id="antVol" value="1.00" step="0.1" min="0.05" max="5">
+          </div>
+        </div>
+        <div class="field">
+          <label>投与先 (Add to)</label>
+          <select id="antTarget">
+            <option value="Reservoir" selected>Reservoir (1000 ml Krebs液)</option>
+            <option value="OrganBath">Organ Bath (10 ml 内筒)</option>
+          </select>
+        </div>
+        <button class="btn btn-ant" onclick="addAntagonist()">Add Antagonist（拮抗薬添加）</button>
+      </div>
+
+      <div class="ctrl-group">
+        <h2 class="sec-title">Reservoir（人工栄養液の洗浄・交換）</h2>
+        <div class="status-pill" id="bathStatus">
+          内筒(Bath): Krebsのみ / 貯留槽(Res): Krebsのみ
+        </div>
+        <button class="btn btn-flush" onclick="flushBath()">Flush Reservoir to Bath（内筒を洗浄・置換）</button>
+        <button class="btn btn-clear-res" onclick="clearReservoir()">Clear Drugs from Res.（貯留槽を新鮮Krebsへ戻す）</button>
+      </div>
+    </div>
+
+    <!-- 右パネル：実験装置模式図 & Chart Recorder -->
+    <div class="right-stack">
+      <div class="panel setup-bar">
+        <canvas id="setupCanvas" height="170"></canvas>
+        <div style="font-size:0.83rem; color:#334155;">
+          <strong>【測定・記録の手順】</strong><br>
+          1. <strong>Record</strong> を押して基線（腸管の自発運動）を記録し、Agonist を <strong>Add to Organ Bath</strong> で滴下します（内筒10 mlに入るため 0.05 ml で200倍、0.10 ml で100倍に希釈されます）。<br>
+          2. ピークが平坦になったら <strong>Flush Reservoir to Bath</strong> を押して洗浄し、基線に戻ったら <strong>Stop</strong> を押します。<br>
+          3. チャート下の<strong>スクロールバー</strong>で測定したい波形位置を表示し、緑色の垂直カーソルをドラッグしてピーク上の<strong>任意の3か所の収縮高（gms）</strong>を読み取ってください。
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:8px;">
+          <strong style="color:var(--primary); font-size:0.95rem;">Chart Recorder（張力波形記録：0 〜 20 gms）</strong>
+          <span id="recIndicator" style="font-size:0.82rem; font-weight:700; color:#64748b;">● 停止中 (Stopped)</span>
+        </div>
+
+        <div class="chart-wrap">
+          <canvas id="chartCanvas" height="330"></canvas>
+        </div>
+
+        <!-- 横スクロールバー -->
+        <div class="scroll-bar-box">
+          <span style="font-size:0.78rem; font-weight:700; color:#334155; white-space:nowrap;">◀ 履歴スクロール</span>
+          <input type="range" id="chartScroll" min="0" max="0" step="0.5" value="0" oninput="onScrollSlider()">
+          <span id="scrollRangeText" style="font-size:0.78rem; color:#475569; white-space:nowrap;">0s - 35s</span>
+          <button class="btn-latest following" id="btnLatest" onclick="jumpToLatest()">最新へ追従</button>
+        </div>
+
+        <div class="measure-bar">
+          <div class="readout-box">
+            カーソル位置: <span id="curTime">0.0</span> s ｜ 収縮高: <span class="readout-val" id="curForce">0.0000 gms</span>
+          </div>
+          <div class="dose-info" id="lastDoseLabel">
+            現在の Organ Bath 最終濃度: なし
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const PHARM_PARAMS = {
+    Acetylcholine: {
+      emax: 15.2,
+      ec50: 4.5e-9,
+      hill: 1.15,
+      antagonist: "Atropine",
+      kb: 1.2e-9
+    },
+    Histamine: {
+      emax: 13.8,
+      ec50: 1.8e-8,
+      hill: 1.10,
+      antagonist: "Mepyramine",
+      kb: 1.5e-9
+    }
+  };
+
+  const WINDOW_SEC = 35;
+  let isRecording = false;
+  let simTime = 0;
+  let timerId = null;
+  let traceData = [];
+  let events = [];
+  let cursorTime = 5.0;
+
+  let viewStartT = 0;
+  let autoFollow = true;
+
+  let bathAgonist = null;
+  let bathAntagonist = { Atropine: 0, Mepyramine: 0 };
+  let resAntagonist = { Atropine: 0, Mepyramine: 0 };
+  let targetForce = 0;
+  let currentForce = 0;
+
+  function formatExp(num) {
+    return num.toExponential(0).toUpperCase().replace("+", "");
+  }
+
+  function updateStatusText() {
+    let bathParts = [];
+    if (bathAgonist) bathParts.push(`${bathAgonist.name} ${formatExp(bathAgonist.conc)} M`);
+    if (bathAntagonist.Atropine > 0) bathParts.push(`ATR ${formatExp(bathAntagonist.Atropine)} M`);
+    if (bathAntagonist.Mepyramine > 0) bathParts.push(`MEP ${formatExp(bathAntagonist.Mepyramine)} M`);
+    const bathStr = bathParts.length ? bathParts.join(", ") : "Krebsのみ";
+
+    let resParts = [];
+    if (resAntagonist.Atropine > 0) resParts.push(`ATR ${formatExp(resAntagonist.Atropine)} M`);
+    if (resAntagonist.Mepyramine > 0) resParts.push(`MEP ${formatExp(resAntagonist.Mepyramine)} M`);
+    const resStr = resParts.length ? resParts.join(", ") : "Krebsのみ";
+
+    document.getElementById("bathStatus").textContent = `内筒(Bath): ${bathStr} / 貯留槽(Res): ${resStr}`;
+    drawSetupDiagram();
+  }
+
+  function computeTargetTension() {
+    if (!bathAgonist) return 0;
+    const p = PHARM_PARAMS[bathAgonist.name];
+    if (!p) return 0;
+    const antConc = bathAntagonist[p.antagonist] || 0;
+    const apparentEC50 = p.ec50 * (1 + antConc / p.kb);
+    const cPow = Math.pow(bathAgonist.conc, p.hill);
+    const ecPow = Math.pow(apparentEC50, p.hill);
+    return p.emax * (cPow / (cPow + ecPow));
+  }
+
+  function syncScrollUI() {
+    const maxStart = Math.max(0, Number((simTime - WINDOW_SEC).toFixed(1)));
+    const slider = document.getElementById("chartScroll");
+    slider.max = maxStart;
+
+    if (autoFollow) {
+      viewStartT = maxStart;
+      slider.value = maxStart;
+    } else {
+      viewStartT = Math.max(0, Math.min(maxStart, viewStartT));
+      slider.value = viewStartT;
+    }
+
+    const endT = viewStartT + WINDOW_SEC;
+    document.getElementById("scrollRangeText").textContent = `${viewStartT.toFixed(0)}s - ${endT.toFixed(0)}s`;
+
+    const btn = document.getElementById("btnLatest");
+    if (autoFollow || maxStart === 0) {
+      btn.classList.add("following");
+      btn.textContent = "最新へ追従中";
+    } else {
+      btn.classList.remove("following");
+      btn.textContent = "最新へ戻る ▶";
+    }
+  }
+
+  function onScrollSlider() {
+    const slider = document.getElementById("chartScroll");
+    const val = parseFloat(slider.value) || 0;
+    const maxStart = parseFloat(slider.max) || 0;
+    viewStartT = val;
+    autoFollow = (maxStart - val <= 0.6);
+
+    // 緑色カーソルが画面外に出たら画面中央へ移動
+    if (cursorTime < viewStartT || cursorTime > viewStartT + WINDOW_SEC) {
+      cursorTime = Number((viewStartT + WINDOW_SEC / 2).toFixed(1));
+    }
+    syncScrollUI();
+    drawChart();
+  }
+
+  function jumpToLatest() {
+    autoFollow = true;
+    syncScrollUI();
+    cursorTime = Number(Math.max(viewStartT, simTime).toFixed(1));
+    drawChart();
+  }
+
+  function newExperiment() {
+    stopRecord();
+    simTime = 0;
+    traceData = [];
+    events = [];
+    cursorTime = 2.0;
+    viewStartT = 0;
+    autoFollow = true;
+    bathAgonist = null;
+    bathAntagonist = { Atropine: 0, Mepyramine: 0 };
+    resAntagonist = { Atropine: 0, Mepyramine: 0 };
+    targetForce = 0;
+    currentForce = 0;
+    document.getElementById("lastDoseLabel").textContent = "現在の Organ Bath 最終濃度: なし";
+    syncScrollUI();
+    updateStatusText();
+    drawChart();
+  }
+
+  function startRecord() {
+    if (isRecording) return;
+    isRecording = true;
+    document.getElementById("recIndicator").textContent = "● 記録中 (Recording...)";
+    document.getElementById("recIndicator").style.color = "#dc2626";
+
+    timerId = setInterval(() => {
+      const dt = 0.1;
+      simTime = Number((simTime + dt).toFixed(1));
+      targetForce = computeTargetTension();
+
+      const tau = (targetForce > currentForce) ? 0.45 : 0.95;
+      currentForce += (targetForce - currentForce) * (dt / tau);
+
+      const spontaneous = (Math.sin(simTime * 5.2) * 0.08) + ((Math.random() - 0.5) * 0.12);
+      const recordedVal = Math.max(-0.3, currentForce + spontaneous);
+
+      traceData.push({ t: simTime, force: recordedVal });
+      // 約30分分（1800秒 = 18000点）の波形を保持
+      if (traceData.length > 18000) traceData.shift();
+
+      syncScrollUI();
+      if (autoFollow) {
+        cursorTime = simTime;
+      }
+      drawChart();
+    }, 60);
+  }
+
+  function stopRecord() {
+    isRecording = false;
+    if (timerId) {
+      clearInterval(timerId);
+      timerId = null;
+    }
+    document.getElementById("recIndicator").textContent = "■ 停止中 (Stopped)";
+    document.getElementById("recIndicator").style.color = "#475569";
+    drawChart();
+  }
+
+  function addAgonist() {
+    const drug = document.getElementById("agoSelect").value;
+    const stock = parseFloat(document.getElementById("agoStock").value);
+    const vol = parseFloat(document.getElementById("agoVol").value);
+    const finalConc = (stock * vol) / 10.0;
+
+    bathAgonist = { name: drug, conc: finalConc };
+    const shortName = (drug === "Acetylcholine") ? "ACh" : "HIS";
+    const label = `${shortName} ${formatExp(finalConc)} M`;
+    events.push({ t: simTime, label });
+
+    const antName = PHARM_PARAMS[drug].antagonist;
+    const antConc = bathAntagonist[antName] || 0;
+    const antTag = antConc > 0 ? `（${antName} ${formatExp(antConc)} M 存在下）` : "（前処置なし）";
+    document.getElementById("lastDoseLabel").textContent =
+      `現在の Organ Bath 最終濃度: ${shortName} ${formatExp(finalConc)} M ${antTag}`;
+
+    autoFollow = true;
+    updateStatusText();
+    if (!isRecording) startRecord();
+  }
+
+  function addAntagonist() {
+    const ant = document.getElementById("antSelect").value;
+    const stock = parseFloat(document.getElementById("antStock").value);
+    const vol = parseFloat(document.getElementById("antVol").value) || 1.0;
+    const target = document.getElementById("antTarget").value;
+    const shortName = (ant === "Atropine") ? "Atr" : "Mep";
+
+    if (target === "Reservoir") {
+      const finalConc = (stock * vol) / 1000.0;
+      resAntagonist[ant] = finalConc;
+      events.push({ t: simTime, label: `${shortName} ${formatExp(finalConc)} M (RES)` });
+    } else {
+      const finalConc = (stock * vol) / 10.0;
+      bathAntagonist[ant] = finalConc;
+      events.push({ t: simTime, label: `${shortName} ${formatExp(finalConc)} M (Bath)` });
+    }
+    updateStatusText();
+  }
+
+  function flushBath() {
+    bathAgonist = null;
+    bathAntagonist.Atropine = resAntagonist.Atropine;
+    bathAntagonist.Mepyramine = resAntagonist.Mepyramine;
+
+    let washLabel = "Wash ()";
+    if (bathAntagonist.Atropine > 0) washLabel = "Wash (Atr)";
+    if (bathAntagonist.Mepyramine > 0) washLabel = "Wash (Mep)";
+    events.push({ t: simTime, label: washLabel });
+
+    document.getElementById("lastDoseLabel").textContent = "現在の Organ Bath 最終濃度: 洗浄済み（Agonistなし）";
+    updateStatusText();
+  }
+
+  function clearReservoir() {
+    resAntagonist = { Atropine: 0, Mepyramine: 0 };
+    updateStatusText();
+  }
+
+  function getForceAtCursor() {
+    if (!traceData.length) return 0;
+    let closest = traceData[0];
+    let minDiff = Math.abs(traceData[0].t - cursorTime);
+    for (let i = 1; i < traceData.length; i++) {
+      const d = Math.abs(traceData[i].t - cursorTime);
+      if (d < minDiff) {
+        minDiff = d;
+        closest = traceData[i];
+      }
+    }
+    return closest.force;
+  }
+
+  function drawSetupDiagram() {
+    const canvas = document.getElementById("setupCanvas");
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return;
+    canvas.width = rect.width * dpr;
+    canvas.height = 170 * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillRect(0, 0, rect.width, 170);
+
+    ctx.fillStyle = "#dcfce7";
+    ctx.strokeStyle = "#16a34a";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(65, 65, 110, 85);
+    ctx.strokeRect(65, 65, 110, 85);
+
+    const hasAnt = (bathAntagonist.Atropine > 0 || bathAntagonist.Mepyramine > 0);
+    ctx.fillStyle = bathAgonist ? "#bbf7d0" : (hasAnt ? "#fed7aa" : "#bae6fd");
+    ctx.strokeStyle = "#0284c7";
+    ctx.fillRect(102, 55, 36, 80);
+    ctx.strokeRect(102, 55, 36, 80);
+
+    const shrink = Math.min(18, currentForce * 1.1);
+    ctx.fillStyle = "#e11d48";
+    ctx.beginPath();
+    ctx.ellipse(120, 102 + shrink * 0.3, 6, 22 - shrink * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#ca8a04";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(120, 80 + shrink * 0.5);
+    ctx.lineTo(120, 32);
+    ctx.stroke();
+
+    ctx.fillStyle = "#334155";
+    ctx.fillRect(104, 12, 32, 20);
+    ctx.fillStyle = "#fff";
+    ctx.font = "9px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Sensor", 120, 25);
+
+    const resHasAnt = (resAntagonist.Atropine > 0 || resAntagonist.Mepyramine > 0);
+    ctx.fillStyle = resHasAnt ? "#fed7aa" : "#bae6fd";
+    ctx.strokeStyle = "#0284c7";
+    ctx.fillRect(225, 45, 52, 75);
+    ctx.strokeRect(225, 45, 52, 75);
+
+    ctx.beginPath();
+    ctx.moveTo(225, 110);
+    ctx.lineTo(138, 110);
+    ctx.stroke();
+
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "bold 10px sans-serif";
+    ctx.fillText("10ml Bath", 120, 162);
+    ctx.fillText("1000ml Krebs", 251, 134);
+    ctx.fillStyle = "#0f766e";
+    ctx.fillText("35±1℃", 36, 110);
+  }
+
+  function drawChart() {
+    const canvas = document.getElementById("chartCanvas");
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width) return;
+    canvas.width = rect.width * dpr;
+    canvas.height = 330 * dpr;
+
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+
+    const W = rect.width;
+    const H = 330;
+    const padL = 48;
+    const padR = 18;
+    const padT = 20;
+    const padB = 48;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+
+    const startT = viewStartT;
+    const endT = startT + WINDOW_SEC;
+
+    const yMin = -2;
+    const yMax = 20;
+    const yToPx = (val) => padT + plotH - ((val - yMin) / (yMax - yMin)) * plotH;
+    const tToPx = (t) => padL + ((t - startT) / WINDOW_SEC) * plotW;
+
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "#475569";
+    ctx.font = "11px sans-serif";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+
+    [0, 5, 10, 15, 20].forEach(val => {
+      const y = yToPx(val);
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(padL + plotW, y);
+      ctx.stroke();
+      ctx.fillText(`${val}`, padL - 6, y);
+    });
+
+    ctx.strokeStyle = "#94a3b8";
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(padL, yToPx(0));
+    ctx.lineTo(padL + plotW, yToPx(0));
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const firstTick = Math.ceil(startT / 5) * 5;
+    for (let t = firstTick; t <= endT; t += 5) {
+      const x = tToPx(t);
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.moveTo(x, padT);
+      ctx.lineTo(x, padT + plotH);
+      ctx.stroke();
+      ctx.fillStyle = "#475569";
+      ctx.fillText(`${t}s`, x, padT + plotH + 6);
+    }
+
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(padL, padT, plotW, plotH);
+
+    ctx.fillStyle = "#1e293b";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("F (gms)", padL - 6, padT + 8);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(padL, padT, plotW, plotH);
+    ctx.clip();
+
+    ctx.strokeStyle = "#1d4ed8";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < traceData.length; i++) {
+      const pt = traceData[i];
+      if (pt.t < startT) continue;
+      if (pt.t > endT) break;
+      const x = tToPx(pt.t);
+      const y = yToPx(pt.force);
+      if (!started) {
+        ctx.moveTo(x, y);
+        started = true;
+      } else {
+        ctx.lineTo(x, y);
+      }
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.font = "10px sans-serif";
+    ctx.textAlign = "left";
+    events.forEach((ev, idx) => {
+      if (ev.t < startT || ev.t > endT) return;
+      const x = tToPx(ev.t);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.beginPath();
+      ctx.moveTo(x, padT + plotH);
+      ctx.lineTo(x, padT + plotH + 4);
+      ctx.stroke();
+
+      ctx.fillStyle = ev.label.startsWith("Wash") ? "#0284c7" : "#0f172a";
+      const yOffset = (idx % 2 === 0) ? 20 : 32;
+      ctx.fillText(ev.label, x, padT + plotH + yOffset);
+    });
+
+    const clampedCur = Math.max(startT, Math.min(endT, cursorTime));
+    const cx = tToPx(clampedCur);
+    ctx.strokeStyle = "#16a34a";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx, padT);
+    ctx.lineTo(cx, padT + plotH);
+    ctx.stroke();
+
+    const fVal = getForceAtCursor();
+    ctx.fillStyle = "#15803d";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${fVal.toFixed(4)} gms`, cx, padT + plotH - 12);
+
+    document.getElementById("curTime").textContent = clampedCur.toFixed(1);
+    document.getElementById("curForce").textContent = `${fVal.toFixed(4)} gms`;
+  }
+
+  const chartEl = document.getElementById("chartCanvas");
+  let draggingCur = false;
+  function moveCursorByPointer(e) {
+    const rect = chartEl.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const x = clientX - rect.left;
+    const padL = 48;
+    const padR = 18;
+    const plotW = rect.width - padL - padR;
+    const ratio = Math.max(0, Math.min(1, (x - padL) / plotW));
+    cursorTime = Number((viewStartT + ratio * WINDOW_SEC).toFixed(1));
+    if (isRecording && cursorTime < simTime - 1.0) {
+      autoFollow = false;
+      syncScrollUI();
+    }
+    drawChart();
+  }
+  chartEl.addEventListener("mousedown", (e) => { draggingCur = true; moveCursorByPointer(e); });
+  window.addEventListener("mousemove", (e) => { if (draggingCur) moveCursorByPointer(e); });
+  window.addEventListener("mouseup", () => { draggingCur = false; });
+  chartEl.addEventListener("touchstart", (e) => { draggingCur = true; moveCursorByPointer(e); }, { passive: true });
+  chartEl.addEventListener("touchmove", (e) => { if (draggingCur) moveCursorByPointer(e); }, { passive: true });
+  chartEl.addEventListener("touchend", () => { draggingCur = false; });
+
+  window.addEventListener("resize", () => {
+    drawSetupDiagram();
+    drawChart();
+  });
+
+  window.addEventListener("DOMContentLoaded", () => {
+    syncScrollUI();
+    updateStatusText();
+    drawChart();
+  });
+</script>
+</body>
+</html>
